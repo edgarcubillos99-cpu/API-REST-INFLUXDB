@@ -64,6 +64,7 @@ export class InfluxService implements OnModuleInit {
     query += `
     |> pivot(rowKey:["_time"], columnKey: ["_field"], valueColumn: "_value")
     |> sort(columns: ["_time"], desc: true)
+    |> limit(n: 100)
     `;
 
     // ejecutamos la consulta

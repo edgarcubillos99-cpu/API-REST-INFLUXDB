@@ -32,11 +32,21 @@ export class InfluxService implements OnModuleInit {
     this.queryApi = influxDB.getQueryApi(this.organization);
   }
   // Metodo para consultar trafico
-  async getTrafficHistory(
-    hours: number = 1,
-    unit?: string,
-    every?: string,
-  ): Promise<any[]> {
+  async getTrafficHistory(hours: number = 1, unit?: string): Promise<any[]> {
+    // Lógica para determinar el 'every' (windowPeriod) automáticamente
+    let every = '1m'; // Por defecto minutos (para consultas de horas)
+
+    if (hours >= 720) {
+      // Si es un mes (30 dias * 24h = 720h) o más -> Semanas
+      every = '1w';
+    } else if (hours >= 168) {
+      // Si es una semana (7 dias * 24h = 168h) o más -> Dias
+      every = '1d';
+    } else if (hours >= 24) {
+      // Si es un dia (24h) o más -> Horas
+      every = '1h';
+    }
+    // Si es menos de 24h, se queda en '1m' (minutos)
     // construimos la consulta
     let query = `
     from(bucket: "${this.bucket}")
@@ -49,10 +59,8 @@ export class InfluxService implements OnModuleInit {
       query += `|> filter(fn: (r) => r["unit"] == "${unit}")`;
     }
 
-    // filtro para promedio de datos por unidad de tiempo
-    if (every) {
-      query += `|> aggregateWindow(every: ${every}, fn: mean, createEmpty: false)`;
-    }
+    // agregamos el 'every' a la consulta
+    query += `|> aggregateWindow(every: ${every}, fn: mean, createEmpty: false)`;
 
     // usamos 'pivot' para agrupar temp y temperature en un solo objeto JSON
     //pivot es una funcion de InfluxDB que nos permite agrupar los datos por time y field y el valor de la columna _value

@@ -31,18 +31,48 @@ export class InfluxService implements OnModuleInit {
     const influxDB = new InfluxDB({ url, token });
     this.queryApi = influxDB.getQueryApi(this.organization);
   }
+
+  // Metodo auxiliar para convertir el rango (ej: "2d", "1w") a horas totales
+  // Esto nos sirve para calcular la ventana de agrupación 'every'
+  private parseDurationToHours(duration: string): number {
+    const match = duration.match(/^(\d+)([a-zA-Z]+)$/);
+    if (!match) return 1; // Default a 1 hora si no hace match
+
+    const value = parseInt(match[1], 10);
+    const unit = match[2].toLowerCase();
+
+    switch (unit) {
+      case 'h':
+        return value;
+      case 'd':
+        return value * 24;
+      case 'w':
+        return value * 24 * 7;
+      case 'mo':
+        return value * 24 * 30; // Aproximado
+      case 'y':
+        return value * 24 * 365;
+      case 'm':
+        return value / 60; // Minutos a horas
+      default:
+        return value;
+    }
+  }
   // Metodo para consultar trafico
-  async getTrafficHistory(hours: number = 1, unit?: string): Promise<any[]> {
+  async getTrafficHistory(range: string = '1h', unit?: string): Promise<any[]> {
+    // convertimos el rango a horas
+    const totalhours = this.parseDurationToHours(range);
+
     // Lógica para determinar el 'every' (windowPeriod) automáticamente
     let every = '1m'; // Por defecto minutos (para consultas de horas)
 
-    if (hours >= 720) {
+    if (totalhours >= 720) {
       // Si es un mes (30 dias * 24h = 720h) o más -> Semanas
       every = '1w';
-    } else if (hours >= 168) {
+    } else if (totalhours >= 168) {
       // Si es una semana (7 dias * 24h = 168h) o más -> Dias
       every = '1d';
-    } else if (hours >= 24) {
+    } else if (totalhours >= 24) {
       // Si es un dia (24h) o más -> Horas
       every = '1h';
     }
@@ -50,7 +80,7 @@ export class InfluxService implements OnModuleInit {
     // construimos la consulta
     let query = `
     from(bucket: "${this.bucket}")
-    |> range(start: -${hours}h)
+    |> range(start: -${range})
     |> filter(fn: (r) => r["_measurement"] == "sensor_data")
     |> filter(fn: (r) => r["_field"] == "value")
     `;

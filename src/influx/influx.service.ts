@@ -66,14 +66,17 @@ export class InfluxService implements OnModuleInit {
     // Lógica para determinar el 'every' (windowPeriod) automáticamente
     let every = '1m'; // Por defecto minutos (para consultas de horas)
 
-    if (totalhours >= 720) {
-      // Si es un mes (30 dias * 24h = 720h) o más -> Semanas
+    if (totalhours >= 4320) {
+      every = '1mo';
+    } else if (totalhours >= 720) {
       every = '1w';
     } else if (totalhours >= 168) {
-      // Si es una semana (7 dias * 24h = 168h) o más -> Dias
       every = '1d';
+    } else if (totalhours >= 48) {
+      every = '6h';
     } else if (totalhours >= 24) {
-      // Si es un dia (24h) o más -> Horas
+      every = '2h';
+    } else if (totalhours >= 3) {
       every = '1h';
     }
     // Si es menos de 24h, se queda en '1m' (minutos)
